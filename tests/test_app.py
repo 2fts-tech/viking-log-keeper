@@ -79,12 +79,12 @@ def api(monkeypatch):
     monkeypatch.setattr(
         roster_api.SESSION, "get", lambda url, **kwargs: answer("GET", url, **kwargs)
     )
-    secrets = {"roster": {"661vgs": {"url": "https://api.test/", "key": "k"}}}
+    secrets = {"roster": {"661vgs": {"url": "https://api.test/"}}}
     monkeypatch.setattr(app.st, "secrets", secrets)
     return calls
 
 
-LINK = "ODLIoauT8DKTuXkU13QO"
+LINK = "MadeUpLink1234567890"
 
 
 def click(link=LINK, method="POST"):

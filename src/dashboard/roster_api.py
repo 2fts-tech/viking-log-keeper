@@ -36,13 +36,13 @@ class RosterError(Exception):
 
 
 def roster_config(squadron: str) -> dict | None:
-    """Get a squadron's API url and key.
+    """Get a squadron's API url.
 
     Args:
         squadron (str): Database name of the squadron, e.g. '661vgs'.
 
     Returns:
-        dict | None: The url and key, or None if it has no roster."""
+        dict | None: The url, or None if it has no roster."""
     # One API serves one squadron, so the squadron is the key of the map.
     return st.secrets.get("roster", {}).get(squadron.lower())
 
@@ -96,7 +96,7 @@ def call(
     token: str | None = None,
     body: dict | None = None,
 ) -> dict:
-    """Make one roster API call with the squadron's key.
+    """Make one roster API call.
 
     Args:
         squadron (str): Database name of the squadron.
@@ -110,15 +110,11 @@ def call(
 
     Raises:
         RosterError: The API was unreachable or refused the call."""
-    # Looked up in here, not passed in, so the key stays out of any cache key.
     config = roster_config(squadron)
     if config is None:
         raise RosterError(f"No roster API is configured for {squadron}.")
 
-    headers = {"X-API-Key": config["key"]}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
     url = config["url"].rstrip("/")
     try:
         response = SESSION.request(
@@ -146,7 +142,7 @@ def call(
     ttl=CACHE_TTL, show_spinner="Loading roster...", refresh_mode="background"
 )
 def read(squadron: str, path: str) -> dict:
-    """Read with the squadron's read-only key, cached in memory, never on disk.
+    """Read from the roster API, cached in memory, never on disk.
 
     Args:
         squadron (str): Database name of the squadron.
