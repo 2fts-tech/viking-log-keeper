@@ -181,6 +181,25 @@ def test_your_dates_sends_a_tbc_date_only_when_the_box_changed(monkeypatch):
     assert "yd_check_2026-11-08" not in last
 
 
+def test_cancelling_a_request_saves_the_original_answer_again(monkeypatch):
+    """The comment goes too, and an admin deciding first is not called a cancel."""
+    fake_st, flash = MagicMock(), MagicMock()
+    fake_st.session_state = {"roster_me": {"personId": "1"}}
+    put = MagicMock(side_effect=["Saved", "Sent for approval."])
+    monkeypatch.setattr(roster, "st", fake_st)
+    monkeypatch.setattr(roster, "put_answer", put)
+    monkeypatch.setattr(roster, "flash", flash)
+
+    roster._cancel_request("sq", GRID, "2026-11-07")
+    roster._cancel_request("sq", GRID, "2026-11-08")
+
+    assert [c.args for c in put.call_args_list] == [
+        ("sq", "1", "2026-11-07", "Y", "Late in"),
+        ("sq", "1", "2026-11-08", "PM", "")]
+    assert [c.args[0] for c in flash.call_args_list] == [
+        "Request cancelled", "Sent for approval."]
+
+
 def test_picking_a_day_keeps_only_y_and_tbc():
     """Y, half days and TBC stay for the day picked; C and blanks go."""
     maybe = {
