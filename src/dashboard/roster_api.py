@@ -1,7 +1,15 @@
 """roster_api.py - The one place that talks to the vgs-stars roster API."""
 
+import os
+
 import requests
 import streamlit as st
+
+# Google gives us a pass here to prove we are the dashboard
+PASS_URL = (
+    "http://metadata.google.internal/computeMetadata/v1"
+    "/instance/service-accounts/default/identity"
+)
 
 # Cloud Run sleeps, so the first call of an evening waits for it to wake.
 TIMEOUT = 30
@@ -37,6 +45,30 @@ def roster_config(squadron: str) -> dict | None:
         dict | None: The url and key, or None if it has no roster."""
     # One API serves one squadron, so the squadron is the key of the map.
     return st.secrets.get("roster", {}).get(squadron.lower())
+
+
+def google_pass(url: str) -> dict:
+    """Get the header that lets this site into the private roster API.
+
+    Args:
+        url (str): The API's address, which the pass is made out to.
+
+    Returns:
+        dict: The header, or nothing on a laptop.
+
+    Raises:
+        requests.RequestException: Google did not hand over a pass."""
+    # Only the live site can get a pass so laptops go without
+    if "K_SERVICE" not in os.environ:
+        return {}
+    reply = SESSION.get(
+        PASS_URL,
+        params={"audience": url},
+        headers={"Metadata-Flavor": "Google"},
+        timeout=5,
+    )
+    reply.raise_for_status()
+    return {"X-Serverless-Authorization": f"Bearer {reply.text}"}
 
 
 def error_message(detail: object, status: int) -> str:
@@ -87,11 +119,12 @@ def call(
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
+    url = config["url"].rstrip("/")
     try:
         response = SESSION.request(
             method,
-            f"{config['url'].rstrip('/')}{path}",
-            headers=headers,
+            f"{url}{path}",
+            headers={**headers, **google_pass(url)},
             json=body,
             timeout=TIMEOUT,
         )
