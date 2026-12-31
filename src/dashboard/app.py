@@ -2,17 +2,26 @@
 
 import logging
 import os
+import re
+import sys
 from pathlib import Path
 from secrets import compare_digest
 
+import requests
 import streamlit as st
 from starlette.datastructures import Headers
 from starlette.middleware import Middleware
-from starlette.responses import FileResponse, PlainTextResponse
+from starlette.requests import Request
+from starlette.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.websockets import WebSocketClose
 
-# Same logger as the rest of the dashboard but borrowed by name as we start first
+# Without this the file cannot find the rest of our code
+sys.path.append(str(Path(__file__).parents[1]))
+
+from dashboard.roster_api import SESSION, TIMEOUT, google_pass  # noqa: E402
+
+# Write to the same log as the rest of the dashboard
 logger = logging.getLogger("dashboard")
 PAUSED_PAGE = Path(__file__).with_name("paused.html")
 
@@ -82,11 +91,45 @@ class CloudflareOnly:
         await refuse(scope, receive, send)
 
 
+def unsubscribe(request: Request) -> Response:
+    """Pass an unsubscribe link on to the roster API and show its page.
+
+    Args:
+        request: A click on the link or on the button behind it.
+
+    Returns:
+        The API's own page, or a short apology.
+    """
+    link = request.path_params["link"]
+    if not re.fullmatch("[A-Za-z0-9]{20}", link):
+        return PlainTextResponse("Unknown unsubscribe link", 404)
+    # Only one squadron has a roster so every link belongs to it
+    [config] = st.secrets["roster"].values()
+    url = config["url"].rstrip("/")
+    try:
+        reply = SESSION.request(
+            request.method,
+            f"{url}/unsubscribe/{link}",
+            headers=google_pass(url),
+            timeout=TIMEOUT,
+        )
+        if reply.status_code != 404:
+            reply.raise_for_status()
+    except requests.RequestException:
+        logger.warning("Could not unsubscribe someone.", exc_info=True)
+        return PlainTextResponse("That did not work. Please try again shortly.", 503)
+    if not reply.ok:
+        logger.warning("Unsubscribe link refused with a %s.", reply.status_code)
+        return PlainTextResponse("That link did not work.", reply.status_code)
+    return HTMLResponse(reply.text)
+
+
 app = st.App(
     "main.py",
     routes=[
         Route("/health", lambda _request: PlainTextResponse("ok")),
         Route("/paused", lambda _request: FileResponse(PAUSED_PAGE)),
+        Route("/unsubscribe/{link}", unsubscribe, methods=["GET", "POST"]),
     ],
     middleware=[Middleware(SecurityHeaders), Middleware(CloudflareOnly)],
 )
