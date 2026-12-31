@@ -56,7 +56,6 @@
     ```toml
     [roster."661vgs"]
     url = "<VGS_STARS_URL>"
-    key = "<ROSTER_READ_KEY>"
     ```
 
 1. From the repo folder, install the app and start it:
