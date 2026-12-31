@@ -105,8 +105,10 @@ def answer_dialog(squadron: str, grid: dict, person_id: str, day: str,
     if asking:
         st.caption("This date has frozen. Your change goes to an admin, and your "
                    "answer stays as it is until they approve it.")
-    if is_admin() and pend:
-        st.caption("Saving closes the waiting change as superseded.")
+    if pend:
+        st.caption("Saving closes the waiting change as superseded." if is_admin()
+                   else "Saving replaces your waiting request. Saving your original "
+                        "answer cancels it.")
     if is_admin() and person_id != st.session_state["roster_me"]["personId"]:
         st.caption(f"You are setting {row['name']}'s answer. "
                    "It is recorded under your name.")
@@ -273,4 +275,4 @@ def put_answer(squadron: str, person_id: str, day: str, choice: str, comment: st
     result = write(squadron, "PUT", f"/roster/people/{person_id}/days/{day}", body)
     if result.get("applied", True):
         return "Saved"
-    return "Sent for approval. The grid shows it as waiting."
+    return "Sent for approval."

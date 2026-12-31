@@ -236,6 +236,32 @@ def _tap(squadron: str, grid: dict, day: str, new_check_by: bool = False) -> Non
             state[f"yd_check_{day}"] = check_by
 
 
+def _cancel_request(squadron: str, grid: dict, day: str) -> None:
+    """Drop your own waiting change by saving the original answer again.
+
+    Args:
+        squadron (str): Database name of the squadron.
+        grid (dict): The grid on show.
+        day (str): ISO date of the row."""
+    person_id = st.session_state["roster_me"]["personId"]
+    entry = find_row(grid, person_id)["entries"][day]
+    try:
+        done = put_answer(squadron, person_id, day,
+                          entry.get("part") or entry["status"],
+                          entry.get("comment") or "")
+    except RosterError as exc:
+        done = str(exc)
+        if exc.status == 422:
+            # Our copy of the roster is old so grab a fresh one
+            read.clear()
+            done = "An admin has already dealt with this request."
+    # Forget what the row said so it shows whatever is saved now
+    for name in ("status", "part", "comment", "check"):
+        st.session_state.pop(f"yd_{name}_{day}", None)
+    # If an admin said yes first this can turn into a new request
+    flash("Request cancelled" if done == "Saved" else done)
+
+
 def _your_dates(squadron: str, grid: dict) -> None:
     """The signed-in person's own dates, one row each, saving as they tap.
 
@@ -284,11 +310,13 @@ def _your_dates(squadron: str, grid: dict) -> None:
                 st.text_input(
                     "Which course?" if status == "C" else "Comment (optional)",
                     max_chars=200,
+                    # Saving here would bin the waiting request without a word
+                    disabled=bool(pend),
                     key=f"yd_comment_{day}", on_change=_tap, args=args,
                 )
                 if status == "TBC":
                     check_by_box(day, (entry or {}).get("checkBy"), f"yd_check_{day}",
-                                 on_change=_tap, args=args,
+                                 disabled=bool(pend), on_change=_tap, args=args,
                                  kwargs={"new_check_by": True})
             elif entry and entry.get("comment"):
                 st.caption(f'"{plain(entry["comment"])}"')
@@ -296,6 +324,8 @@ def _your_dates(squadron: str, grid: dict) -> None:
                 st.markdown(f":orange[Waiting for approval: "
                             f"{describe(pend['toStatus'], pend.get('toPart'))}, "
                             f'"{plain(pend["reason"])}".]')
+                st.button("Cancel request", key=f"yd_cancel_{day}",
+                          on_click=_cancel_request, args=args)
 
     if opened := st.session_state.pop("roster_dialog", None):
         person_id, day, choice = opened
