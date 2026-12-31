@@ -59,12 +59,6 @@
     key = "<ROSTER_READ_KEY>"
     ```
 
-    > When deploying to Streamlit Community Cloud, add the same secrets
-    > (`MONGO_URI`, `OPS_FORM_URL`, `COOKIE_SECRET` and any `[roster.*]` block) under the app's
-    > *Settings → Secrets*. If `COOKIE_SECRET` is omitted the app still works,
-    > but logins are not persisted across refreshes. Rotating it logs everyone
-    > out once.
-
 1. From the repo folder, install the app and start it:
 
     ```bash

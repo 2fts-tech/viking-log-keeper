@@ -763,6 +763,24 @@ def _capture_requested_page():
     )
 
 
+# TODO: Remove this function once the old Streamlit address is no longer used.
+def _show_moved_page():
+    """Send visitors on the old Streamlit address to the new one."""
+    if not (urlparse(st.context.url or "").hostname or "").endswith(".streamlit.app"):
+        return
+    st.title("We've landed out 🛬")
+    st.write("The dashboard ran out of lift and came down in a new field. "
+             "No aircraft were harmed.")
+    st.write("Update your bookmarks. You'll need to sign in again the first time.")
+    # Roster links in old emails still land on the roster
+    page = st.session_state["_requested_page"]
+    st.link_button("Retrieve me", f"https://dashboard.2fts.tech/{page}",
+                   type="primary")
+    st.caption("Don't worry, the dashboard has just moved to a new URL: "
+               "https://dashboard.2fts.tech")
+    st.stop()
+
+
 def _restore_requested_page(nav, pages):
     """Switch to a deep link captured before login; consumed once."""
     requested = st.session_state.pop("_requested_page", None)
@@ -783,6 +801,8 @@ def main():
 
     # Deep links are lost during the login reruns unless captured now.
     _capture_requested_page()
+    # Nobody gets past here on the old address
+    _show_moved_page()
 
     # Cookie manager used to persist the login across page refreshes.
     # Invariant: at most ONE cookie write (set/clear) per completing run - a
